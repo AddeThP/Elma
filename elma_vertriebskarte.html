@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ELMA – Vertriebskarte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2330;
+    --border: #2a2f3d;
+    --text: #e8eaf0;
+    --text-muted: #7a8099;
+    --accent: #c8a84b;
+    --a: #0288D1;
+    --b: #FFD600;
+    --c: #7CB342;
+    --d: #9C27B0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 56px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 1000;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+
+  .logo span {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-size: 13px;
+    margin-left: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .counter {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .counter strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 300px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .sidebar-top {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-box {
+    position: relative;
+  }
+
+  .search-box input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 12px 9px 36px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-box input:focus {
+    border-color: var(--accent);
+  }
+
+  .search-box input::placeholder { color: var(--text-muted); }
+
+  .search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  /* Filters */
+  .filters {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .filter-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 20px;
+    border: 1.5px solid;
+    background: transparent;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    transition: all 0.15s;
+    color: var(--text);
+  }
+
+  .filter-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .filter-btn.active {
+    color: #fff;
+  }
+
+  .filter-btn[data-cat="A-Kunden"] { border-color: var(--a); }
+  .filter-btn[data-cat="A-Kunden"].active { background: var(--a); }
+  .filter-btn[data-cat="B-Kunden"] { border-color: var(--b); color: #ccc; }
+  .filter-btn[data-cat="B-Kunden"].active { background: var(--b); color: #111; }
+  .filter-btn[data-cat="C-Kunden"] { border-color: var(--c); }
+  .filter-btn[data-cat="C-Kunden"].active { background: var(--c); }
+  .filter-btn[data-cat="D-Kunden"] { border-color: var(--d); }
+  .filter-btn[data-cat="D-Kunden"].active { background: var(--d); }
+
+  /* List */
+  .list-header {
+    padding: 10px 16px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .marker-list {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .marker-list::-webkit-scrollbar { width: 4px; }
+  .marker-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .list-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    transition: background 0.12s;
+  }
+
+  .list-item:hover { background: var(--surface2); }
+  .list-item.highlighted { background: rgba(200,168,75,0.08); }
+
+  .list-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .list-text { overflow: hidden; }
+
+  .list-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .list-addr {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+
+  .loading-badge {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  /* Map */
+  #map {
+    flex: 1;
+    background: #1a1e2a;
+  }
+
+  /* Leaflet popup dark */
+  .leaflet-popup-content-wrapper {
+    background: var(--surface2);
+    color: var(--text);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    font-family: 'DM Sans', sans-serif;
+  }
+  .leaflet-popup-tip { background: var(--surface2); }
+  .leaflet-popup-content { margin: 14px 16px; min-width: 200px; }
+
+  .popup-cat {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .popup-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.3;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+
+  .popup-addr {
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  /* Status bar */
+  .status-bar {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    z-index: 999;
+    pointer-events: none;
+  }
+
+  .geocode-progress {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--border);
+    z-index: 9999;
+    overflow: hidden;
+  }
+
+  .geocode-progress-bar {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+
+  .no-results {
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ELMA <span>Vertriebskarte</span></div>
+  <div class="header-right">
+    <div class="counter">
+      <strong id="visible-count">0</strong> von <strong id="total-count">181</strong> Kunden
+    </div>
+  </div>
+</header>
+
+<div class="geocode-progress"><div class="geocode-progress-bar" id="progress-bar"></div></div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="sidebar-top">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="Suche nach Name oder Ort…">
+      </div>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" data-cat="A-Kunden">
+        <span class="filter-dot" style="background:#0288D1"></span>A-Kunden
+      </button>
+      <button class="filter-btn active" data-cat="B-Kunden">
+        <span class="filter-dot" style="background:#FFD600"></span>B-Kunden
+      </button>
+      <button class="filter-btn active" data-cat="C-Kunden">
+        <span class="filter-dot" style="background:#7CB342"></span>C-Kunden
+      </button>
+      <button class="filter-btn active" data-cat="D-Kunden">
+        <span class="filter-dot" style="background:#9C27B0"></span>D-Kunden
+      </button>
+    </div>
+    <div class="list-header" id="list-header">Alle Kunden</div>
+    <div class="marker-list" id="marker-list"></div>
+  </div>
+
+  <div style="position:relative; flex:1; display:flex; flex-direction:column;">
+    <div id="map"></div>
+    <div class="status-bar" id="status-bar">Geocoding läuft…</div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────
+const RAW_DATA = [{"name":"SLIM Merseburg GmbH","address":"August-Bebel-Str. 1 06217 Merseburg","category":"A-Kunden","color":"#0288D1"},{"name":"Südzucker AG","address":"Albrechtstr. 54 06712 Zeitz","category":"A-Kunden","color":"#0288D1"},{"name":"Progroup Paper PM3 GmbH","address":"Auf der Sonnenseite 3 06792 Sandersdorf-Brehna","category":"A-Kunden","color":"#0288D1"},{"name":"Deutsche Asphalt GmbH","address":"06237 Leuna  OT Kötschlitz","category":"A-Kunden","color":"#0288D1"},{"name":"PreZero Energy Zorbau GmbH","address":"Bayerische Str. 20 06686 Lützen OT Zorbau","category":"A-Kunden","color":"#0288D1"},{"name":"Wepa Leuna GmbH","address":"An der B91 / Alter Maienweg 06237 Leuna","category":"A-Kunden","color":"#0288D1"},{"name":"Allerstedter Käserei","address":"Am Baumgarten 9 06642 Kaiserpfalz  OT Wohlmirstedt","category":"A-Kunden","color":"#0288D1"},{"name":"Kingspan Mineral Insulation Gmbh","address":"Paitzdorfer Straße 62 07580 Ronneburg","category":"A-Kunden","color":"#0288D1"},{"name":"RADICI CHIMICA","address":"Dr.-Bergius-Str. 6 06729 Tröglitz","category":"A-Kunden","color":"#0288D1"},{"name":"CWK Chemiewerk Bad Köstritz GmbH","address":"Heinrichshall 2 07586 Bad Köstritz","category":"A-Kunden","color":"#0288D1"},{"name":"Sinnack Backspezialitäten GmbH & Co.KG","address":"Gewerbegebiet an der B2 06712 Gutenborn","category":"A-Kunden","color":"#0288D1"},{"name":"GfKK  (Betreuen Kaufland in Unterkaka und arbeiten daher mit uns)","address":"Kirchweg 3 06721 Meineweh","category":"B-Kunden","color":"#FFD600"},{"name":"Mitteldeutsches Paraffinwerk GmbH","address":"06679 Hohenmölsen  OT Webau","category":"B-Kunden","color":"#FFD600"},{"name":"Mibrag mbH","address":"Glück-Auf-Str. 1 06711 Zeitz","category":"B-Kunden","color":"#FFD600"},{"name":"Interstarch GmbH","address":"Dr. von Linde Str. 1 06729 Elsteraue OT Alttröglitz","category":"B-Kunden","color":"#FFD600"},{"name":"Rotkäppchen-Mumm","address":"Sektkellereistr. 5 06632 Freyburg","category":"B-Kunden","color":"#FFD600"},{"name":"URSA Deutschland GmbH","address":"Uralitastr. 1 06188 Queis","category":"B-Kunden","color":"#FFD600"},{"name":"MBW Mitteldeutsches Bitumenwerk","address":"Am Bahnhof Webau 1 06679 Hohenmölsen","category":"B-Kunden","color":"#FFD600"},{"name":"BEB Burgenland Ersatzbrennstoff GmbH","address":"Am Alten Tagebau 3 06268 Steigra","category":"B-Kunden","color":"#FFD600"},{"name":"Zech Umwelt GmbH","address":"Altenburger Str. 29 04617 Kriebitzsch","category":"B-Kunden","color":"#FFD600"},{"name":"Schwarz Produktion GmbH & Co. KG MEG Leißling GmbH","address":"Am Frauenholze 2 06667 Leißling","category":"B-Kunden","color":"#FFD600"},{"name":"Schüco International KG","address":"Am Frauenholze 2 06667 Weißenfels","category":"B-Kunden","color":"#FFD600"},{"name":"Eurowell GmbH","address":"Hallesche Str. 37 06686 Lützen OT Zorbau","category":"B-Kunden","color":"#FFD600"},{"name":"frischli-Milchwerke","address":"Tagewerbener Straße 81 06667 Weißenfels","category":"B-Kunden","color":"#FFD600"},{"name":"GEALAN Fenster-Systeme GmbH","address":"Gewerbegebiet Kapelle/Nord 23 07922 Tanna","category":"B-Kunden","color":"#FFD600"},{"name":"Merseburger Verpackung GmbH","address":"Geusaer Straße 06217 Merseburg","category":"B-Kunden","color":"#FFD600"},{"name":"PURALUBE GmbH","address":"Hauptstr. 30 06729 Elsteraue  OT Alttröglitz","category":"B-Kunden","color":"#FFD600"},{"name":"JOWAT","address":"Dr.-Pier-Str. 1 06729 Elsteraue","category":"B-Kunden","color":"#FFD600"},{"name":"CropEnergies Bioehtanol GmbH","address":"Albrechtstr. 54 06712 Zeitz","category":"B-Kunden","color":"#FFD600"},{"name":"MUEG","address":"Geiseltalstr. 1 06242 Braunsbedra","category":"B-Kunden","color":"#FFD600"},{"name":"Stärkefabrik Zeitz","address":"Albrechtstr. 54 06712 Zeitz","category":"B-Kunden","color":"#FFD600"},{"name":"Temca GmbH & Co. KG","address":"Gewerbegebiet 4 07554 Pölzig","category":"C-Kunden","color":"#7CB342"},{"name":"HTR Heilbronner Tankreinigung GmbH","address":"Alte Werkstraße 4 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"Amazon Distribution GmbH","address":"Am Steingarten 2 07554 Gera","category":"C-Kunden","color":"#7CB342"},{"name":"CT Biocarbonic GmbH","address":"Albrechtstr. 54 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"PVS GmbH","address":"An der Mölbiser Landstraße 3 04571 Rötha","category":"C-Kunden","color":"#7CB342"},{"name":"ZGG Zeitzer Guss GmbH","address":"Naumburger Str. 52 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"Danpower Pelletproduktion GmbH","address":"Mühlenstraße 2 06721 Osterfeld/Roda","category":"C-Kunden","color":"#7CB342"},{"name":"Wasserkraftwerk Bad Köstritz","address":"Heinrich-Schütz-Straße 20a 07586 Bad Köstritz","category":"C-Kunden","color":"#7CB342"},{"name":"Sächsische Schloßfabrik GmbH","address":"Am Pappelhain 10 04539 Groitzsch","category":"C-Kunden","color":"#7CB342"},{"name":"KSB Service GmbH Schwedt","address":"Dr.-Engler-Str. 16 06729 Elsteraue OT Tröglitz","category":"C-Kunden","color":"#7CB342"},{"name":"VIAM Europe GmbH","address":"Altenburger Str. 7 04610 Meuselwitz","category":"C-Kunden","color":"#7CB342"},{"name":"Infra-Zeitz","address":"Hauptstr. 30 06729 Elsteraue","category":"C-Kunden","color":"#7CB342"},{"name":"BHG Nessa","address":"Industriegebiet Obernessa, Elmeweg 3 06682 Teuchern","category":"C-Kunden","color":"#7CB342"},{"name":"Gefo Folienbetrieb GmbH","address":"Ernst-M.-Jahr-Str. 10 07552 Gera","category":"C-Kunden","color":"#7CB342"},{"name":"Smart Press Shop GmbH&Co.KG","address":"Polarisstr. 3 06116 Halle/Saale","category":"C-Kunden","color":"#7CB342"},{"name":"Joma","address":"Cretzschwitz Nr. 31 07554 Gera","category":"C-Kunden","color":"#7CB342"},{"name":"FOLIEtec","address":"Am Schlifter 7 06571 Roßleben-Wiehe","category":"C-Kunden","color":"#7CB342"},{"name":"ARE Deutzen","address":"Fabrikstraße 7 04575 Neukieritzsch","category":"C-Kunden","color":"#7CB342"},{"name":"Griesson De Beukelaer","address":"Im Camisch 1 07768 Kahla","category":"C-Kunden","color":"#7CB342"},{"name":"Münzing Micro Technologies GmbH","address":"Dr.- Bergius-Str. 18-22 06729 Elsteraue","category":"C-Kunden","color":"#7CB342"},{"name":"Schulz& Berger Luft- und Verfahrenstechnik GmbH","address":"Zschernitzer Str. 74 04600 Altenburg","category":"C-Kunden","color":"#7CB342"},{"name":"SONOCO Consumer Products Zwenkau GmbH","address":"Spenglerallee 18-22 04442 Zwenkau","category":"C-Kunden","color":"#7CB342"},{"name":"DB InfraGO AG","address":"Tiergartenstraße 5c 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"Abwasserbeseitigung","address":"Am Bad 9 06667 Weißenfels / Saale","category":"C-Kunden","color":"#7CB342"},{"name":"GeraTec GmbH & Co.KG","address":"Heinrich-Hertz-Str. 28 07552 Gera","category":"C-Kunden","color":"#7CB342"},{"name":"Elektromotor & Technik Vertrieb und Service GmbH","address":"Friedrichstr. 14a 09380 Thalheim","category":"C-Kunden","color":"#7CB342"},{"name":"WEV Westsächsische Entsorgungs-u, Ver.","address":"Am Westufer 3 04463 Großpösna OT Strömthal","category":"C-Kunden","color":"#7CB342"},{"name":"De Laval - Agrardienste Dr. Langner GmbH","address":"Flurstraße 19 04779 Wermsdorf","category":"C-Kunden","color":"#7CB342"},{"name":"Altenburger Kraftfutterwek und Getreideh","address":"Remsauer Str. 17-19 04600 Altenburg","category":"C-Kunden","color":"#7CB342"},{"name":"Chefs Culinar Ost GmbH & Co. KG","address":"Patterken 2 06686 Lützen OT Zorbau","category":"C-Kunden","color":"#7CB342"},{"name":"Stachowski GmbH","address":"Gewerbegebiet 6 06682 Teuchern OT Prittitz","category":"C-Kunden","color":"#7CB342"},{"name":"PFT Holz in Form","address":"Südring 7 06618 Mertendorf","category":"C-Kunden","color":"#7CB342"},{"name":"Globus Handelshof St.Wendel","address":"Zeitzer Str. 39 06711 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"Gestaguss GEW","address":"Bahnhofsplatz 3 06722 Wetterzeuba","category":"C-Kunden","color":"#7CB342"},{"name":"Aryzta Bakeries Deutschland GmbH","address":"Industriestr. 4 06295 Lutherstadt Eisleben","category":"C-Kunden","color":"#7CB342"},{"name":"Bagel Bakery GmbH","address":"Gewerbegebiet an der B2 06712 Gutenborn","category":"C-Kunden","color":"#7CB342"},{"name":"Backhaus Hennig GmbH","address":"Schmiedeweg 1 04442 Zwenkau","category":"C-Kunden","color":"#7CB342"},{"name":"Thiele Glas","address":"Glasstraße 1 04779 Wermsdorf","category":"C-Kunden","color":"#7CB342"},{"name":"Agrial Deutschland GmbH & Co. KG","address":"Theo Nebe Strasse 1 04626 Schmölln","category":"C-Kunden","color":"#7CB342"},{"name":"Klinikum Altenburger Land GmbH","address":"04600 Altenburg","category":"C-Kunden","color":"#7CB342"},{"name":"Udi Biogas 3 GmbH & Co.KG","address":"Promenadenstr. 3 09111 Chemnitz","category":"C-Kunden","color":"#7CB342"},{"name":"Wienerberger GmbH","address":"Jenaer Str. 56 07607 Eisenberg / Thür","category":"C-Kunden","color":"#7CB342"},{"name":"NILOS Förderband GmbH","address":"Straße zur Freiheit 06729 Elsteraue","category":"C-Kunden","color":"#7CB342"},{"name":"QSIL Metals Hermsdorf GmbH","address":"Robert Friese Strasse 4 07629 Hermsdorf","category":"C-Kunden","color":"#7CB342"},{"name":"EMS Solbrig","address":"Fr.-Staude-Str. 57 08060 Zwickau","category":"C-Kunden","color":"#7CB342"},{"name":"SSBZ Stadtreinigung- und Service-","address":"Am Herrmanschacht 11 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"J. Raab GmbH","address":"Am Bahnhof 06711 Zeitz OT Luckenau","category":"C-Kunden","color":"#7CB342"},{"name":"ADG Lützen-Dölzig GmbH","address":"06686 Lützen-Dölzig","category":"C-Kunden","color":"#7CB342"},{"name":"Agrar GmbH Auligk","address":"Gatzen 50 04539 Groitzsch","category":"C-Kunden","color":"#7CB342"},{"name":"Hollfelder -Gühring GmbH","address":"Patterken 3 06686 Lützen OT Zorbau","category":"C-Kunden","color":"#7CB342"},{"name":"Gut Meineweh GbR","address":"Eisenberger Str. 1 06721 Meineweh","category":"C-Kunden","color":"#7CB342"},{"name":"Vantage Leuna GmbH","address":"Am Haupttor 7302 06237 Leuna","category":"C-Kunden","color":"#7CB342"},{"name":"Peters und Peters GbR","address":"Altenburger Straße 50 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"Weber Industrieller Rohrleitungsbau","address":"Dr.-Engler-Str. 16 06729 Elsteraue","category":"C-Kunden","color":"#7CB342"},{"name":"Stadt Zeitz - Der Oberbürgermeister","address":"Altmarkt 1 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"LEG Lucka Eisenguß GmbH","address":"Industriepark Nord 04610 Meuselwitz","category":"C-Kunden","color":"#7CB342"},{"name":"Naundorfer Agragenossenschaft e.G.","address":"06712 Zeitz","category":"D-Kunden","color":"#9C27B0"},{"name":"Meuselwitz Guss","address":"Industriepark Nord 04610 Meuselwitz","category":"C-Kunden","color":"#7CB342"},{"name":"Goldeck Süßwaren GmbH (Zetti)","address":"Am Güterbahnhof 1 06712 Zeitz","category":"C-Kunden","color":"#7CB342"},{"name":"Agricola","address":"Techwitzer Straße 16 06729 Elsteraue","category":"C-Kunden","color":"#7CB342"},{"name":"ELMA GmbH Naumburg","address":"Roßbacher Straße 11 06618 Naumburg","category":"C-Kunden","color":"#7CB342"},{"name":"LeRo Food GmbH & Co. KG","address":"Berndorf 42 04539  Groitzsch","category":"C-Kunden","color":"#7CB342"},{"name":"Bausanierung Bernd Krämer","address":"06712 Zeitz","category":"D-Kunden","color":"#9C27B0"},{"name":"Matthei Leitungsbau GmbH","address":"An der Quarzitgrube 2 06688 Weißenfels","category":"C-Kunden","color":"#7CB342"},{"name":"Biogas Nessa GmbH","address":"Weg nach Rössuln 1 06682 Teuchern","category":"C-Kunden","color":"#7CB342"},{"name":"Kriegel Metallbau GmbH","address":"Gladitzer Weg 3 06712 Kretzschau","category":"C-Kunden","color":"#7CB342"},{"name":"MWT","address":"Bahnhofstr. 31 07607 Eisenberg / Thür","category":"C-Kunden","color":"#7CB342"},{"name":"Stadt Zeitz FB Recht & Ordnung","address":"Altmarkt 1 06712 Zeitz","category":"D-Kunden","color":"#9C27B0"},{"name":"Käserei Altenburger","address":"Theo-Nebe-Str. 1 04626 Lumpzig","category":"C-Kunden","color":"#7CB342"},{"name":"TSR Deutschland GmbH&Co. KG","address":"Äußere Radeweller Str. 2 06132 Halle/Saale","category":"C-Kunden","color":"#7CB342"},{"name":"Altenburger Destillerie G. Winkelhausen GmbH","address":"04600 Altenburg","category":"D-Kunden","color":"#9C27B0"},{"name":"SANIT Eisenberg","address":"Gewerbegebiet In den Wiesen 8 07607 Eisenberg","category":"D-Kunden","color":"#9C27B0"},{"name":"Maschinenfabrik Herkules Meuselwitz GmbH","address":"Industriepark Nord 04610 Meuselwitz","category":"D-Kunden","color":"#9C27B0"},{"name":"Köstritzer Schwarzbier GmbH","address":"Heinrich-Schütz-Straße 16 07586 Bad Köstritz","category":"D-Kunden","color":"#9C27B0"},{"name":"Kaeser Kompressoren GmbH","address":"Leibnitzstrasse 65 07548 Gera","category":"D-Kunden","color":"#9C27B0"},{"name":"Kaufland Osterfeld Fleisch","address":"Kirchweg 3 06721 Meineweh","category":"D-Kunden","color":"#9C27B0"},{"name":"Friweika eG","address":"Lipprandiser Strasse 27 08373 Remse","category":"D-Kunden","color":"#9C27B0"},{"name":"ZWE Eisenberg","address":"Teichstraße 16 07607 Eisenberg","category":"D-Kunden","color":"#9C27B0"},{"name":"Stahlo","address":"Rudolf Loh Strasse 1 07546 Gera","category":"D-Kunden","color":"#9C27B0"},{"name":"Getzner","address":"Am Flugplatz 1 07546 Gera","category":"D-Kunden","color":"#9C27B0"},{"name":"Lidl Logistik","address":"Am Flugplatz 8 07546 Gera","category":"D-Kunden","color":"#9C27B0"},{"name":"Tönnies Zerlegebetrieb GmbH","address":"Am Schlachthof 1 06667 Weißenfels","category":"D-Kunden","color":"#9C27B0"},{"name":"Enovis Mathys Orthopädie GmbH","address":"An den Trillers Büschen 2 07646 Mörsdorf","category":"D-Kunden","color":"#9C27B0"},{"name":"Bauerfeind AG","address":"Triebeser Str. 16 07937 Zeulenroda Triebes","category":"D-Kunden","color":"#9C27B0"},{"name":"BAP Boysen","address":"Friedrich-Boysen-Straße 1 08527 Plauen","category":"D-Kunden","color":"#9C27B0"},{"name":"Horsch","address":"Am Horsch Werk 8 07580 Ronneburg","category":"D-Kunden","color":"#9C27B0"},{"name":"UTR Umformtechnik","address":"Kitscherstr. 55 08451 Crimmitschau","category":"D-Kunden","color":"#9C27B0"},{"name":"Goldmännchen","address":"An d. Tesse 1 07629 St. Gangloff","category":"D-Kunden","color":"#9C27B0"},{"name":"Breckle","address":"Str. am Wendehammer 2 07570 Weida","category":"D-Kunden","color":"#9C27B0"},{"name":"Jass Schwarza","address":"Breitscheidstraße 143 07407 Rudolstadt","category":"D-Kunden","color":"#9C27B0"},{"name":"Kaufland Osterfeld Automatisierung / Logistik","address":"Kirchweg 3 06721 Meineweh","category":"D-Kunden","color":"#9C27B0"},{"name":"Barat Forge Aluminium Technik","address":"Berthelsdorfer Str. 8 09618 Brand-Erbisdorf","category":"D-Kunden","color":"#9C27B0"},{"name":"Berndt Bio Energy GmbH","address":"Geraer Strasse 10 07980 Berga-Wünschendorf","category":"D-Kunden","color":"#9C27B0"},{"name":"POLIFILM EXTRUSION GmbH","address":"Köthener Str. 11 06369 Weißandt-Gölzau","category":"D-Kunden","color":"#9C27B0"},{"name":"Gugelfuss","address":"Neue Str. 2 04626 Löbichau","category":"D-Kunden","color":"#9C27B0"},{"name":"CATL (Contemporary Amperex Technology Thuringia SE)","address":"Robert-Bosch-Straße 1 99310 Arnstadt","category":"D-Kunden","color":"#9C27B0"},{"name":"Tami Deutschland GmbH","address":"Heinrich-Hertz-Straße 2-4 07629 Hermsdorf","category":"D-Kunden","color":"#9C27B0"},{"name":"Tridelta Weichferrite GmbH","address":"Robert-Friese-Straße 8-10 07629 Hermsdorf","category":"D-Kunden","color":"#9C27B0"},{"name":"Schmitz Cargobull Gotha","address":"Kindleber Str. 99 99867 Gotha","category":"D-Kunden","color":"#9C27B0"},{"name":"LEAG Lausitz Energie Kraftwerke AG - Kraftwerk Lippendorf","address":"Hauptstraße 200 04575 Neukieritzsch","category":"D-Kunden","color":"#9C27B0"},{"name":"FRoSTA AG Werk Lommatzsch","address":"Messaer Straße 3-5 01623 Lommatzsch","category":"D-Kunden","color":"#9C27B0"},{"name":"Meleghy Automotive GmbH & Co. KG","address":"Rudolf-Loh-straße 1 07546 Gera","category":"D-Kunden","color":"#9C27B0"},{"name":"POG Präzisionsoptik Gera GmbH","address":"Alte Str. 3 04626 Löbichau","category":"D-Kunden","color":"#9C27B0"},{"name":"Siltronic AG - Werk Freiberg","address":"Berthelsdorfer Str. 113 09599 Freiberg","category":"D-Kunden","color":"#9C27B0"},{"name":"Otto Bock Mobility Solutions GmbH","address":"Lindenstraße 13 07426 Königsee","category":"D-Kunden","color":"#9C27B0"},{"name":"DIHAG Holding GmbH","address":"Arnheimer Straße 142 40489 Düsseldorf","category":"D-Kunden","color":"#9C27B0"},{"name":"Stahlwerk Thüringen GmbH","address":"Kronacher Str. 6 07333 Unterwellenborn","category":"D-Kunden","color":"#9C27B0"},{"name":"MVV Trea Leuna","address":"Am Haupttor 1216 06237 Leuna","category":"D-Kunden","color":"#9C27B0"},{"name":"Knauf Gips KG","address":"Hauptstraße 1 06258 Schkopau","category":"D-Kunden","color":"#9C27B0"},{"name":"Etex Building Performance GmbH","address":"Industriestraße 1 04564 Böhlen","category":"D-Kunden","color":"#9C27B0"},{"name":"VERBIO Zörbig GmbH","address":"Thura Mark 20 06780 Zörbig","category":"D-Kunden","color":"#9C27B0"},{"name":"VERBIO Bitterfeld GmbH","address":"Westliche Stickstoffstraße 3 06803 Bitterfeld-Wolfen","category":"D-Kunden","color":"#9C27B0"},{"name":"REHAU Industries SE & Co. KG","address":"Im Kälbertale 1 07819 Triptis","category":"D-Kunden","color":"#9C27B0"},{"name":"PVP Triptis GmbH","address":"Im Bresselsholze 11 07819 Triptis","category":"D-Kunden","color":"#9C27B0"},{"name":"FKT Formenbau und Kunststofftechnik GmbH","address":"Jahnstraße 2 07819 Triptis","category":"D-Kunden","color":"#9C27B0"},{"name":"Docter Optics SE","address":"Mittelweg 29 07806 Neustadt an der Orla","category":"D-Kunden","color":"#9C27B0"},{"name":"Herdoor Türelemente GmbH & Co. KG","address":"Zum Mühlenberg 4 07806 Neustadt an der Orla","category":"D-Kunden","color":"#9C27B0"},{"name":"Burkhardt Feinkostwerke GmbH","address":"Industriering 16 04626 Schmölln","category":"D-Kunden","color":"#9C27B0"},{"name":"Sachsenmilch Leppersdorf GmbH","address":"An den Breiten 01454 Wachau","category":"D-Kunden","color":"#9C27B0"},{"name":"Kronoflooring GmbH","address":"Mühlbacher Str. 1 01561 Lampertswalde","category":"D-Kunden","color":"#9C27B0"},{"name":"Mannesmannröhren-Werk GmbH","address":"Mannesmannstraße 11 01619 Zeithain","category":"D-Kunden","color":"#9C27B0"},{"name":"HABA-Beton Johann Bartlechner KG","address":"Pomßener Landstraße 2 04668 Parthenstein","category":"D-Kunden","color":"#9C27B0"},{"name":"KÖHRA - Frische GmbH","address":"Leipziger Str. 32 04683 Belgershain","category":"D-Kunden","color":"#9C27B0"},{"name":"Westsächsische Entsorgungs- u. Verwertungsgesellschaft mbH","address":"Am Westufer 3 04463 Großpösna","category":"D-Kunden","color":"#9C27B0"},{"name":"ALSTOM Transportation Germany GmbH","address":"Am Rathenaupark 16761 Dresden","category":"D-Kunden","color":"#9C27B0"},{"name":"Birkenstock Productions Sachsen GmbH","address":"Gewerbering 8 02828 Görlitz","category":"D-Kunden","color":"#9C27B0"},{"name":"Röckelein KG","address":"Meineweher Weg 9 06721 Osterfeld","category":"D-Kunden","color":"#9C27B0"},{"name":"Tallag Saalfeld GmbH","address":"Hüttenstraße 21 07318 Saalfeld/Saale","category":"D-Kunden","color":"#9C27B0"},{"name":"Ospelt Food Establishment Zweigniederlassung Apolda","address":"Über dem Dieterstedter Bache 14 99510 Apolda","category":"D-Kunden","color":"#9C27B0"},{"name":"Viega GmbH & Co. KG Werk Großheringen","address":"Viegastraße 1 99518 Großheringen","category":"D-Kunden","color":"#9C27B0"},{"name":"Henglein GmbH & Co. KG","address":"Lauchaerstraße 1 06647 Klosterhäseler","category":"D-Kunden","color":"#9C27B0"},{"name":"Dr. Schär Deutschland GmbH","address":"Liechtensteiner Str. 1 99510 Apolda","category":"D-Kunden","color":"#9C27B0"},{"name":"Rinn Beton- und Naturstein","address":"Bürgeler Str. 5 07646 Stadtroda","category":"D-Kunden","color":"#9C27B0"},{"name":"Grafe GmbH & Co KG","address":"Waldecker Str. 21 99444 Blankenhain","category":"D-Kunden","color":"#9C27B0"},{"name":"TALLAG Gera GmbH","address":"Hermsdorf 31a 07554 Gera","category":"D-Kunden","color":"#9C27B0"},{"name":"Mar-ko Fleischwaren GmbH & Co. KG","address":"Waldecker Str. 15 99444 Blankenhain","category":"D-Kunden","color":"#9C27B0"},{"name":"ESF Elbe-Stahlwerke Feralpi GmbH","address":"Gröbaer Str. 3 01591 Riesa","category":"D-Kunden","color":"#9C27B0"},{"name":"Dr.Gühring KG","address":"Treuener Höhe 6 08233 Treuen","category":"D-Kunden","color":"#9C27B0"},{"name":"Hörmann KG Ichtershausen","address":"Thöreyer Str. 6 99334 Amt Wachsenburg","category":"D-Kunden","color":"#9C27B0"},{"name":"thermofin GmbH","address":"Am Windrad 1 08468 Heinsdorfergrund","category":"D-Kunden","color":"#9C27B0"},{"name":"TENOWO GmbH Plant Reichenbach","address":"Am Windrad 5 08468 Heinsdorfergrund","category":"D-Kunden","color":"#9C27B0"},{"name":"Saint-Gobain Glass Flachglas Torgau GmbH","address":"Solarstraße 1 04860 Torgau","category":"D-Kunden","color":"#9C27B0"},{"name":"Mercer Torgau GmbH & Co. KG","address":"Forstweg 1 04860 Torgau","category":"D-Kunden","color":"#9C27B0"},{"name":"PCW GmbH","address":"Am Alten Celluloidwerk 7 04838 Eilenburg","category":"D-Kunden","color":"#9C27B0"},{"name":"Günther Spelsberg GmbH + Co. KG","address":"Vor dem Lohe 3 99628 Buttstädt","category":"D-Kunden","color":"#9C27B0"},{"name":"Spielkartenfabrik Altenburg GmbH","address":"Porphyrstraße 11 04600 Altenburg","category":"D-Kunden","color":"#9C27B0"},{"name":"POLIFILM NEUKIRCHEN GmbH","address":"Hauptstraße 117 08459 Neukirchen/Pleiße","category":"D-Kunden","color":"#9C27B0"},{"name":"Salzgitter Hydroforming GmbH & Co. KG","address":"Gewerbering 26A 08451 Crimmitschau","category":"D-Kunden","color":"#9C27B0"},{"name":"Hydro Aluminium Gießerei Rackwitz GmbH","address":"August-Horch-Straße 2 04519 Rackwitz","category":"D-Kunden","color":"#9C27B0"},{"name":"Hydro Extrusion Deutschland GmbH","address":"Am Wasserwerk 1 04519 Rackwitz","category":"D-Kunden","color":"#9C27B0"}];
+
+// ─── MAP SETUP ────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [51.1, 12.4],
+  zoom: 8,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_matter/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap, © CARTO',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// ─── STATE ────────────────────────────────────────────────────
+const markers = {}; // index -> {data, marker, geocoded, lat, lon}
+const activeCategories = new Set(['A-Kunden','B-Kunden','C-Kunden','D-Kunden']);
+let searchQuery = '';
+let geocodeCount = 0;
+
+// ─── MARKER ICON ─────────────────────────────────────────────
+function makeIcon(color) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="28" viewBox="0 0 20 28">
+    <path d="M10 0C4.477 0 0 4.477 0 10c0 7.5 10 18 10 18s10-10.5 10-18C20 4.477 15.523 0 10 0z" fill="${color}" stroke="rgba(0,0,0,0.35)" stroke-width="1.5"/>
+    <circle cx="10" cy="10" r="4" fill="white" opacity="0.9"/>
+  </svg>`;
+  return L.divIcon({
+    html: svg,
+    iconSize: [20, 28],
+    iconAnchor: [10, 28],
+    popupAnchor: [0, -28],
+    className: ''
+  });
+}
+
+// ─── GEOCODING ────────────────────────────────────────────────
+const geocodeCache = {};
+let geocodeQueue = [];
+let isGeocoding = false;
+let geocodedTotal = 0;
+
+function extractPostalCode(address) {
+  const m = address.match(/\b(\d{5})\b/);
+  return m ? m[1] : null;
+}
+
+async function geocodeAddress(address) {
+  if (!address || address.trim() === '') return null;
+  if (geocodeCache[address]) return geocodeCache[address];
+
+  const plz = extractPostalCode(address);
+  const query = plz ? plz + ', Deutschland' : address + ', Deutschland';
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&countrycodes=de`;
+    const resp = await fetch(url, { headers: { 'Accept-Language': 'de' } });
+    const data = await resp.json();
+    if (data && data.length > 0) {
+      const result = { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+      geocodeCache[address] = result;
+      return result;
+    }
+  } catch(e) {}
+  return null;
+}
+
+async function processGeocodeQueue() {
+  if (isGeocoding || geocodeQueue.length === 0) return;
+  isGeocoding = true;
+
+  while (geocodeQueue.length > 0) {
+    const idx = geocodeQueue.shift();
+    const item = markers[idx];
+    if (!item || item.geocoded) continue;
+
+    const coords = await geocodeAddress(item.data.address);
+    item.geocoded = true;
+    geocodedTotal++;
+
+    if (coords) {
+      item.lat = coords.lat;
+      item.lon = coords.lon;
+
+      const m = L.marker([coords.lat, coords.lon], {
+        icon: makeIcon(item.data.color)
+      });
+
+      m.bindPopup(`
+        <div class="popup-cat" style="color:${item.data.color}">${item.data.category}</div>
+        <div class="popup-name">${item.data.name}</div>
+        <div class="popup-addr">${item.data.address}</div>
+      `);
+
+      item.marker = m;
+      if (activeCategories.has(item.data.category)) {
+        m.addTo(map);
+      }
+    }
+
+    updateListItem(idx);
+    updateProgress();
+
+    // Rate limit: 1 req/sec for Nominatim
+    await new Promise(r => setTimeout(r, 1050));
+  }
+
+  isGeocoding = false;
+  document.getElementById('status-bar').textContent = `${geocodedTotal} von ${RAW_DATA.length} geocodiert`;
+}
+
+function updateProgress() {
+  const pct = (geocodedTotal / RAW_DATA.length) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('status-bar').textContent =
+    geocodedTotal < RAW_DATA.length
+      ? `Geocoding: ${geocodedTotal}/${RAW_DATA.length}…`
+      : `✓ Alle ${geocodedTotal} Kunden geladen`;
+  updateVisibleCount();
+}
+
+// ─── LIST ─────────────────────────────────────────────────────
+function renderList() {
+  const list = document.getElementById('marker-list');
+  list.innerHTML = '';
+
+  const filtered = Object.entries(markers).filter(([i, item]) => {
+    const catMatch = activeCategories.has(item.data.category);
+    const q = searchQuery.toLowerCase();
+    const nameMatch = !q || item.data.name.toLowerCase().includes(q);
+    const addrMatch = !q || item.data.address.toLowerCase().includes(q);
+    return catMatch && (nameMatch || addrMatch);
+  });
+
+  document.getElementById('list-header').textContent =
+    `${filtered.length} Kunden`;
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="no-results">Keine Treffer</div>';
+    return;
+  }
+
+  for (const [idx, item] of filtered) {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.dataset.idx = idx;
+    div.innerHTML = `
+      <div class="list-dot" style="background:${item.data.color}"></div>
+      <div class="list-text">
+        <div class="list-name">${item.data.name}</div>
+        <div class="list-addr">${item.data.address || '—'}</div>
+      </div>
+      <div class="loading-badge" id="badge-${idx}">${item.geocoded ? (item.lat ? '' : '?') : '⟳'}</div>
+    `;
+    div.addEventListener('click', () => flyToMarker(parseInt(idx)));
+    list.appendChild(div);
+  }
+
+  updateVisibleCount();
+}
+
+function updateListItem(idx) {
+  const badge = document.getElementById(`badge-${idx}`);
+  if (badge) {
+    const item = markers[idx];
+    badge.textContent = item.lat ? '' : '?';
+  }
+}
+
+function updateVisibleCount() {
+  const visible = Object.values(markers).filter(item =>
+    activeCategories.has(item.data.category) && item.lat
+  ).length;
+  document.getElementById('visible-count').textContent = visible;
+}
+
+function flyToMarker(idx) {
+  const item = markers[idx];
+  if (!item) return;
+  if (item.lat) {
+    map.flyTo([item.lat, item.lon], 14, { duration: 0.8 });
+    if (item.marker) item.marker.openPopup();
+  }
+  // highlight
+  document.querySelectorAll('.list-item').forEach(el => el.classList.remove('highlighted'));
+  const el = document.querySelector(`.list-item[data-idx="${idx}"]`);
+  if (el) { el.classList.add('highlighted'); el.scrollIntoView({ block: 'nearest' }); }
+}
+
+// ─── FILTERS ─────────────────────────────────────────────────
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const cat = btn.dataset.cat;
+    if (activeCategories.has(cat)) {
+      activeCategories.delete(cat);
+      btn.classList.remove('active');
+    } else {
+      activeCategories.add(cat);
+      btn.classList.add('active');
+    }
+    // show/hide markers
+    Object.values(markers).forEach(item => {
+      if (!item.marker) return;
+      if (activeCategories.has(item.data.category)) {
+        if (!map.hasLayer(item.marker)) item.marker.addTo(map);
+      } else {
+        if (map.hasLayer(item.marker)) map.removeLayer(item.marker);
+      }
+    });
+    renderList();
+  });
+});
+
+// ─── SEARCH ───────────────────────────────────────────────────
+document.getElementById('search-input').addEventListener('input', e => {
+  searchQuery = e.target.value;
+  renderList();
+});
+
+// ─── INIT ─────────────────────────────────────────────────────
+RAW_DATA.forEach((item, idx) => {
+  markers[idx] = { data: item, marker: null, geocoded: false, lat: null, lon: null };
+  geocodeQueue.push(idx);
+});
+
+renderList();
+updateProgress();
+processGeocodeQueue();
+</script>
+</body>
+</html>
