@@ -384,37 +384,11 @@ const map = L.map('map', {
   zoomControl: true
 });
 
-// Try multiple tile providers with fallback
-const tileOptions = [
-  {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_matter/{z}/{x}/{y}{r}.png',
-    opts: { attribution: '© OpenStreetMap, © CARTO', subdomains: 'abcd', maxZoom: 19 }
-  },
-  {
-    url: 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png',
-    opts: { attribution: '© Stadia Maps, © OpenMapTiles, © OpenStreetMap', maxZoom: 20 }
-  },
-  {
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    opts: { attribution: '© OpenStreetMap', subdomains: 'abc', maxZoom: 19 }
-  }
-];
-
-let tileLayerAdded = false;
-function tryTile(index) {
-  if (index >= tileOptions.length) return;
-  const t = tileOptions[index];
-  const layer = L.tileLayer(t.url, t.opts);
-  layer.on('tileerror', () => {
-    if (!tileLayerAdded) {
-      map.removeLayer(layer);
-      tryTile(index + 1);
-    }
-  });
-  layer.on('tileload', () => { tileLayerAdded = true; });
-  layer.addTo(map);
-}
-tryTile(0);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 19,
+  crossOrigin: true
+}).addTo(map);
 
 // ─── STATE ────────────────────────────────────────────────────
 const markers = {}; // index -> {data, marker, geocoded, lat, lon}
